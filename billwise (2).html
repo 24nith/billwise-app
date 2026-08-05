@@ -1,0 +1,975 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>Billwise — Billing &amp; Invoices</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Spectral:wght@500;600;700&family=Inter:wght@400;500;600&family=IBM+Plex+Mono:wght@400;500;600&display=swap" rel="stylesheet">
+<script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js"></script>
+<style>
+  :root{
+    --ink:#1B2430; --paper:#F7F4EC; --paper2:#EFEADC; --brass:#B08D57;
+    --teal:#2F6F6B; --red:#B23A34; --line:rgba(27,36,48,0.14);
+  }
+  *{box-sizing:border-box;}
+  body{margin:0;background:var(--paper);color:var(--ink);font-family:'Inter',sans-serif;}
+
+  header{
+    display:flex;justify-content:space-between;align-items:center;
+    padding:18px 40px;border-bottom:1px solid var(--line);position:sticky;top:0;
+    background:var(--paper);z-index:10;
+  }
+  .brand{display:flex;align-items:center;gap:10px;}
+  .brand .mark{width:32px;height:32px;border-radius:6px;background:linear-gradient(135deg,var(--ink),var(--teal));}
+  .brand span{font-family:'Spectral',serif;font-weight:700;font-size:1.3rem;}
+  .tabs{display:flex;gap:6px;}
+  .tab-btn{
+    border:1px solid var(--line);background:transparent;padding:9px 18px;border-radius:8px;
+    cursor:pointer;font-size:0.85rem;font-family:'Inter',sans-serif;color:var(--ink);
+  }
+  .tab-btn.active{background:var(--ink);color:var(--paper);border-color:var(--ink);}
+
+  main{max-width:1100px;margin:0 auto;padding:36px 40px 100px;}
+  .panel{display:none;}
+  .panel.active{display:block;}
+
+  h2{font-family:'Spectral',serif;font-weight:700;font-size:1.5rem;margin:0 0 4px;}
+  .sub{opacity:0.6;font-size:0.88rem;margin-bottom:24px;}
+  .note{background:rgba(176,141,87,0.15);border:1px solid rgba(176,141,87,0.4);padding:10px 14px;border-radius:8px;font-size:0.8rem;margin-bottom:22px;color:#8a6c3d;}
+
+  /* Shared card / table styling */
+  .card{background:#fff;border:1px solid var(--line);border-radius:12px;padding:22px;margin-bottom:22px;}
+  table{width:100%;border-collapse:collapse;font-size:0.88rem;}
+  th{text-align:left;padding:9px 8px;border-bottom:1px solid var(--line);opacity:0.6;font-weight:500;font-size:0.72rem;text-transform:uppercase;letter-spacing:0.05em;}
+  td{padding:9px 8px;border-bottom:1px solid rgba(27,36,48,0.07);}
+  .mono{font-family:'IBM Plex Mono',monospace;}
+
+  input, select{
+    background:#fdfcf8;border:1px solid var(--line);border-radius:7px;padding:8px 10px;
+    font-family:'Inter',sans-serif;font-size:0.87rem;width:100%;color:var(--ink);
+  }
+  label{display:block;font-size:0.72rem;text-transform:uppercase;letter-spacing:0.04em;opacity:0.55;margin-bottom:5px;}
+
+  .btn{border:none;border-radius:8px;padding:9px 18px;font-size:0.85rem;cursor:pointer;font-weight:600;font-family:'Inter',sans-serif;}
+  .btn-primary{background:var(--teal);color:#fff;}
+  .btn-primary:hover{background:var(--ink);}
+  .btn-danger{background:transparent;border:1px solid var(--red);color:var(--red);}
+  .btn-danger:hover{background:var(--red);color:#fff;}
+  .btn-ghost{background:transparent;border:1px solid var(--line);color:var(--ink);}
+  .btn-ghost:hover{border-color:var(--ink);}
+
+  /* ---- Customers ---- */
+  .add-customer-row{display:grid;grid-template-columns:1.3fr 1fr 1.3fr auto;gap:12px;align-items:end;}
+
+  /* ---- New Bill ---- */
+  .bill-grid{display:grid;grid-template-columns:1fr 320px;gap:24px;}
+  .item-row{display:grid;grid-template-columns:2fr 0.7fr 0.9fr 0.9fr auto;gap:10px;align-items:center;margin-bottom:10px;}
+  .item-row .lineTotal{font-family:'IBM Plex Mono',monospace;text-align:right;padding-right:6px;}
+  .add-item-btn{margin-top:6px;}
+
+  .summary{position:sticky;top:90px;height:fit-content;}
+  .sum-row{display:flex;justify-content:space-between;font-size:0.87rem;padding:6px 0;border-bottom:1px dotted var(--line);}
+  .sum-row.total{font-weight:700;font-size:1.05rem;border-bottom:none;margin-top:8px;color:var(--ink);}
+  .sum-row .mono{font-family:'IBM Plex Mono',monospace;}
+  .tax-input{width:70px;display:inline-block;}
+
+  /* ---- History ---- */
+  .search-row{display:flex;gap:10px;margin-bottom:16px;align-items:center;}
+  .search-row input{max-width:280px;}
+  .status-pill{font-size:0.7rem;padding:3px 9px;border-radius:999px;background:rgba(47,111,107,0.15);color:var(--teal);font-weight:600;white-space:nowrap;}
+  .status-pill.unpaid{background:rgba(178,58,52,0.15);color:var(--red);}
+  .status-pill.partial{background:rgba(176,141,87,0.2);color:#8a6c3d;}
+  .history-filters{display:flex;gap:6px;margin-bottom:16px;}
+  .filter-btn{border:1px solid var(--line);background:#fff;padding:7px 14px;border-radius:999px;font-size:0.8rem;cursor:pointer;color:var(--ink);}
+  .filter-btn.active{background:var(--ink);color:var(--paper);border-color:var(--ink);}
+
+  /* ---- Invoice preview / print ---- */
+  #invoiceModal{
+    position:fixed;inset:0;background:rgba(27,36,48,0.5);display:none;
+    align-items:flex-start;justify-content:center;padding:24px 20px;overflow-y:auto;z-index:50;
+  }
+  #invoiceModal.open{display:flex;}
+  .invoice-paper{
+    background:#fff;width:100%;max-width:680px;padding:44px;border-radius:8px;
+    box-shadow:0 20px 60px rgba(0,0,0,0.25);margin:0;
+  }
+  .inv-head{display:flex;justify-content:space-between;align-items:flex-start;margin-bottom:30px;}
+  .inv-head h1{font-family:'Spectral',serif;font-size:1.6rem;margin:0;}
+  .inv-meta{text-align:right;font-family:'IBM Plex Mono',monospace;font-size:0.8rem;opacity:0.75;}
+  .inv-parties{display:flex;justify-content:space-between;margin-bottom:26px;font-size:0.88rem;}
+  .inv-parties .label{font-size:0.68rem;text-transform:uppercase;opacity:0.5;margin-bottom:4px;}
+  .inv-table{width:100%;border-collapse:collapse;margin-bottom:20px;}
+  .inv-table th{border-bottom:2px solid var(--ink);padding:8px 4px;text-align:left;font-size:0.72rem;text-transform:uppercase;}
+  .inv-table td{padding:8px 4px;border-bottom:1px solid var(--line);font-size:0.87rem;}
+  .inv-totals{margin-left:auto;width:240px;}
+  .inv-totals .sum-row{font-size:0.85rem;}
+  .inv-pay{display:flex;align-items:center;gap:16px;margin-top:22px;padding:16px;border:1px dashed var(--brass);border-radius:10px;background:rgba(176,141,87,0.08);}
+  .inv-pay img,.inv-pay canvas{width:104px;height:104px;border-radius:6px;background:#fff;}
+  .inv-pay .label{font-size:0.68rem;text-transform:uppercase;opacity:0.5;margin-bottom:4px;}
+  .inv-actions{display:flex;justify-content:flex-end;gap:10px;margin-top:26px;}
+
+  @media (max-width: 900px){
+    header{
+      flex-direction:column;
+      align-items:stretch;
+      gap:12px;
+      padding:16px 20px;
+    }
+    .tabs{
+      overflow-x:auto;
+      padding-bottom:4px;
+      -webkit-overflow-scrolling:touch;
+    }
+    .tab-btn{white-space:nowrap;flex:0 0 auto;}
+    main{padding:22px 16px 84px;}
+    .card{padding:18px;}
+    .bill-grid{grid-template-columns:1fr;gap:16px;}
+    .summary{position:static;top:auto;}
+    .search-row{flex-direction:column;align-items:stretch;}
+    .search-row input{max-width:none;}
+    .history-filters{flex-wrap:wrap;}
+    .inv-head,.inv-parties,.inv-actions{flex-direction:column;align-items:flex-start;}
+    .inv-meta{text-align:left;}
+    .inv-totals{width:100%;margin-left:0;}
+  }
+
+  @media (max-width: 640px){
+    h2{font-size:1.35rem;}
+    .sub{margin-bottom:18px;}
+    .add-customer-row{grid-template-columns:1fr;}
+    .add-customer-row > div:last-child{justify-content:stretch;}
+    .add-customer-row .btn{width:100%;}
+    .item-row{
+      grid-template-columns:1fr 1fr;
+      align-items:stretch;
+    }
+    .item-row > input:first-child{
+      grid-column:1 / -1;
+    }
+    .item-row .lineTotal{
+      text-align:left;
+      padding-right:0;
+      align-self:center;
+    }
+    .item-row .btn-danger{
+      grid-column:2 / 3;
+      width:100%;
+    }
+    table{display:block;overflow-x:auto;white-space:nowrap;}
+    .invoice-paper{padding:24px 18px;}
+    .inv-pay{flex-direction:column;align-items:flex-start;}
+    .inv-pay img,.inv-pay canvas{width:88px;height:88px;}
+  }
+
+  @media print{
+    body *{visibility:hidden;}
+    #invoiceModal, #invoiceModal *{visibility:visible;}
+    #invoiceModal{position:absolute;inset:auto;top:0;background:none;padding:0;display:flex;}
+    .invoice-paper{box-shadow:none;max-width:100%;}
+    .inv-actions{display:none;}
+  }
+</style>
+<style>
+  #errorBanner{display:none;position:fixed;top:0;left:0;right:0;background:#B23A34;color:#fff;
+    padding:10px 16px;font-family:monospace;font-size:0.8rem;z-index:9999;white-space:pre-wrap;}
+</style>
+</head>
+<body>
+<div id="errorBanner"></div>
+
+<header>
+  <div class="brand"><div class="mark"></div><span>Billwise</span></div>
+  <div class="tabs">
+    <button class="tab-btn active" data-tab="customers" onclick="switchTab('customers')">Customers</button>
+    <button class="tab-btn" data-tab="newbill" onclick="switchTab('newbill')">New Bill</button>
+    <button class="tab-btn" data-tab="history" onclick="switchTab('history')">Bill History</button>
+    <button class="tab-btn" data-tab="settings" onclick="switchTab('settings')">Settings</button>
+  </div>
+</header>
+
+<main>
+  <section class="panel active" id="panel-customers">
+    <h2>Customers</h2>
+    <div class="sub">Add customers once, then pick them quickly when billing.</div>
+    <div class="note">Data is saved in this browser so it stays after refresh.</div>
+
+    <div class="card">
+      <div class="add-customer-row">
+        <div><label>Name</label><input id="custName" placeholder="type a name..."></div>
+        <div><label>Phone</label><input id="custPhone" placeholder="98765 43210"></div>
+        <div><label>Address</label><input id="custAddress" placeholder="address"></div>
+        <div style="display:flex;gap:8px;">
+          <button class="btn btn-primary" id="custSaveBtn" onclick="saveCustomerForm()">+ Add customer</button>
+          <button class="btn btn-ghost" id="custCancelBtn" style="display:none;" onclick="cancelCustomerEdit()">Cancel</button>
+        </div>
+      </div>
+    </div>
+
+    <div class="card">
+      <label style="margin-bottom:8px;">Find / edit a customer</label>
+      <input id="customerSearch" list="customerNameList" placeholder="Type a customer's name to edit it..." oninput="onCustomerSearchInput(this.value)">
+      <datalist id="customerNameList"></datalist>
+    </div>
+
+    <div class="card">
+      <table>
+        <thead><tr><th>Name</th><th>Phone</th><th>Address</th><th>Bills</th><th>Balance</th><th>Status</th><th></th></tr></thead>
+        <tbody id="customerRows"></tbody>
+      </table>
+    </div>
+  </section>
+  <section class="panel" id="panel-newbill">
+    <h2>Create a bill</h2>
+    <div class="sub">Pick a customer, add line items, and save or print.</div>
+
+    <div class="bill-grid">
+      <div>
+        <div class="card">
+          <label>Customer</label>
+          <input id="billCustomer" list="customerList" placeholder="Enter customer name">
+          <datalist id="customerList"></datalist>
+        </div>
+
+        <div class="card">
+          <label style="margin-bottom:12px;">Items</label>
+          <div id="itemRows"></div>
+          <datalist id="productList"></datalist>
+          <button class="btn btn-ghost add-item-btn" onclick="addItemRow()">+ Add item</button>
+        </div>
+      </div>
+
+      <div class="summary card">
+        <label>Tax rate (%)</label>
+        <input class="tax-input" id="taxRate" type="number" min="0" value="1" oninput="renderSummary()">
+        <div style="margin-top:16px;">
+          <div class="sum-row"><span>Subtotal</span><span class="mono" id="billSubtotal">₹0.00</span></div>
+          <div class="sum-row"><span>Tax</span><span class="mono" id="billTax">₹0.00</span></div>
+          <div class="sum-row total"><span>Total</span><span class="mono" id="billTotal">₹0.00</span></div>
+          <div class="sum-row"><span>Advance received</span><span class="mono"><input id="advanceInput" type="number" min="0" value="0" style="width:100px;text-align:right;" oninput="renderSummary()"></span></div>
+          <div class="sum-row total" style="color:var(--red);"><span>Balance due</span><span class="mono" id="billBalance">₹0.00</span></div>
+        </div>
+        <button class="btn btn-primary" style="width:100%;margin-top:16px;" onclick="saveBill()">Save bill</button>
+      </div>
+    </div>
+  </section>
+
+  <!-- ===================== HISTORY ===================== -->
+  <section class="panel" id="panel-history">
+    <h2>Bill history</h2>
+    <div class="sub">Every bill you've saved, searchable by customer.</div>
+    <div class="history-filters">
+      <button class="filter-btn active" data-filter="all" onclick="setHistoryFilter('all')">All</button>
+      <button class="filter-btn" data-filter="paid" onclick="setHistoryFilter('paid')">Paid</button>
+      <button class="filter-btn" data-filter="unpaid" onclick="setHistoryFilter('unpaid')">Not paid</button>
+    </div>
+    <div class="search-row">
+      <input id="historySearch" placeholder="Search by customer name..." oninput="renderHistory()">
+    </div>
+    <div class="card">
+      <table>
+        <thead><tr><th>Bill #</th><th>Date</th><th>Customer</th><th>Total</th><th>Balance</th><th>Status</th><th></th></tr></thead>
+        <tbody id="historyRows"></tbody>
+      </table>
+    </div>
+  </section>
+
+  <!-- ===================== SETTINGS ===================== -->
+  <section class="panel" id="panel-settings">
+    <h2>Settings</h2>
+    <div class="sub">Your business details appear on every invoice you print or share.</div>
+
+    <div class="card">
+      <div style="display:grid;grid-template-columns:1fr 1fr;gap:16px;margin-bottom:16px;">
+        <div><label>Business name</label><input id="setBizName" placeholder="Your shop / business name"></div>
+        <div><label>Phone</label><input id="setBizPhone" placeholder="98765 43210"></div>
+      </div>
+      <div style="margin-bottom:16px;"><label>Address</label><input id="setBizAddress" placeholder="Shop address"></div>
+      <div style="display:grid;grid-template-columns:1fr 1fr;gap:16px;margin-bottom:16px;">
+        <div><label>GST / tax ID (optional)</label><input id="setBizGst" placeholder="e.g. 33AAAAA0000A1Z5"></div>
+        <div><label>Default tax rate (%)</label><input id="setDefaultTax" type="number" min="0" value="1"></div>
+      </div>
+      <div style="margin-bottom:16px;">
+        <label>UPI ID for payments (for the "scan to pay" QR code)</label>
+        <input id="setBizUpi" placeholder="e.g. yourshop@okhdfcbank">
+      </div>
+      <div style="margin-bottom:16px;">
+        <label>Business logo / letterhead image</label>
+        <input id="setLogoFile" type="file" accept="image/*" onchange="handleLogoUpload(event)">
+        <div id="logoPreviewWrap" style="margin-top:10px;display:none;align-items:center;gap:12px;">
+          <img id="logoPreview" style="height:48px;width:48px;object-fit:cover;border-radius:8px;border:1px solid var(--line);">
+          <button class="btn btn-ghost" onclick="removeLogo()">Remove logo</button>
+        </div>
+      </div>
+      <button class="btn btn-primary" onclick="saveSettings()">Save settings</button>
+      <span id="settingsSavedMsg" style="display:none;color:var(--teal);font-size:0.82rem;margin-left:10px;">Saved ✓</span>
+    </div>
+
+    <div class="card">
+      <label style="margin-bottom:8px;">About sharing bills</label>
+      <div class="sub" style="margin-bottom:0;">Open any bill from Bill History and use <strong>Share</strong> to send a summary via WhatsApp, email, or any app your device offers — or <strong>Print / Save as PDF</strong> to save a copy with your logo and details attached. If a bill isn't fully paid and you've added a UPI ID above, a "scan to pay" QR code for the exact balance due is shown on the invoice automatically.</div>
+    </div>
+  </section>
+
+</main>
+
+<!-- ===================== INVOICE PREVIEW / PRINT ===================== -->
+<div id="invoiceModal">
+  <div class="invoice-paper" id="invoiceContent"></div>
+</div>
+
+<script>
+  window.onerror = function(msg, src, line, col){
+    const b = document.getElementById('errorBanner');
+    b.style.display = 'block';
+    b.textContent = 'Something went wrong: ' + msg + ' (line ' + line + ')';
+  };
+
+  // ---------------------------------------------------------------
+  const STORAGE_KEY = 'billwise.app.state.v1';
+
+  // State (persisted in browser storage)
+  // ---------------------------------------------------------------
+  let customers = [];
+  let bills = [];
+  let nextCustomerId = 1;
+  let nextBillNo = 1001;
+  let currentItems = [];
+  let nextItemRowId = 1;
+  let editingCustomerId = null;
+  let businessSettings = { name: '', phone: '', address: '', gst: '', upi: '', logo: null };
+  let historyFilter = 'all';
+  // Product catalog is built up from item names/prices used on saved bills,
+  // so the item name field can recommend names the user has typed before.
+  let productCatalog = [];
+
+  function saveAppState(){
+    try {
+      localStorage.setItem(STORAGE_KEY, JSON.stringify({
+        customers,
+        bills,
+        nextCustomerId,
+        nextBillNo,
+        businessSettings,
+        productCatalog,
+      }));
+    } catch (error) {
+      console.warn('Could not save Billwise state:', error);
+    }
+  }
+
+  function loadAppState(){
+    try {
+      const raw = localStorage.getItem(STORAGE_KEY);
+      if (!raw) return;
+      const state = JSON.parse(raw);
+      customers = Array.isArray(state.customers) ? state.customers : customers;
+      bills = Array.isArray(state.bills) ? state.bills : bills;
+      nextCustomerId = Number(state.nextCustomerId) || nextCustomerId;
+      nextBillNo = Number(state.nextBillNo) || nextBillNo;
+      businessSettings = state.businessSettings && typeof state.businessSettings === 'object'
+        ? { ...businessSettings, ...state.businessSettings }
+        : businessSettings;
+      productCatalog = Array.isArray(state.productCatalog) ? state.productCatalog : productCatalog;
+    } catch (error) {
+      console.warn('Could not load Billwise state:', error);
+    }
+  }
+
+  // ---------------------------------------------------------------
+  // Tabs
+  // ---------------------------------------------------------------
+  function switchTab(tab){
+    document.querySelectorAll('.panel').forEach(p => p.classList.remove('active'));
+    document.querySelectorAll('.tab-btn').forEach(b => b.classList.remove('active'));
+    document.getElementById('panel-' + tab).classList.add('active');
+    document.querySelector(`.tab-btn[data-tab="${tab}"]`).classList.add('active');
+    if (tab === 'newbill') { populateCustomerSelect(); populateProductList(); }
+    if (tab === 'history') { renderHistory(); }
+    if (tab === 'settings') { loadSettingsForm(); }
+  }
+
+  // ---------------------------------------------------------------
+  // Customers
+  // ---------------------------------------------------------------
+  function saveCustomerForm(){
+    const name = document.getElementById('custName').value.trim();
+    if (!name){ alert('Enter a customer name.'); return; }
+    const phone = document.getElementById('custPhone').value.trim();
+    const address = document.getElementById('custAddress').value.trim();
+
+    if (editingCustomerId !== null){
+      const c = customers.find(c => c.id === editingCustomerId);
+      if (c){ c.name = name; c.phone = phone; c.address = address; }
+      cancelCustomerEdit();
+    } else {
+      customers.push({ id: nextCustomerId++, name, phone, address });
+      ['custName','custPhone','custAddress'].forEach(id => document.getElementById(id).value = '');
+    }
+    renderCustomers();
+    populateCustomerSelect();
+    saveAppState();
+  }
+
+  // Typing an existing customer's name into the search box loads it into the
+  // form above so its details can be changed, matching on exact name.
+  function onCustomerSearchInput(value){
+    const match = customers.find(c => c.name.toLowerCase() === value.trim().toLowerCase());
+    if (match) editCustomer(match.id);
+  }
+
+  function editCustomer(id){
+    const c = customers.find(c => c.id === id);
+    if (!c) return;
+    editingCustomerId = id;
+    document.getElementById('custName').value = c.name;
+    document.getElementById('custPhone').value = c.phone;
+    document.getElementById('custAddress').value = c.address;
+    document.getElementById('custSaveBtn').textContent = 'Save changes';
+    document.getElementById('custCancelBtn').style.display = 'inline-block';
+    document.getElementById('custName').focus();
+  }
+
+  function cancelCustomerEdit(){
+    editingCustomerId = null;
+    ['custName','custPhone','custAddress'].forEach(id => document.getElementById(id).value = '');
+    document.getElementById('custSaveBtn').textContent = '+ Add customer';
+    document.getElementById('custCancelBtn').style.display = 'none';
+    document.getElementById('customerSearch').value = '';
+  }
+
+  function removeCustomer(id){
+    customers = customers.filter(c => c.id !== id);
+    if (editingCustomerId === id) cancelCustomerEdit();
+    renderCustomers();
+    populateCustomerSelect();
+    saveAppState();
+  }
+
+  // Total outstanding balance a customer owes across every bill of theirs.
+  function customerBalance(customerId){
+    return bills
+      .filter(b => b.customerId === customerId)
+      .reduce((sum, b) => sum + b.balance, 0);
+  }
+
+  // A customer's overall status: "No bills" until they have one, then
+  // "Paid" only once every one of their bills is fully settled.
+  function customerStatus(customerId){
+    const custBills = bills.filter(b => b.customerId === customerId);
+    if (custBills.length === 0) return { label: 'No bills', cls: '' };
+    const balance = customerBalance(customerId);
+    if (balance <= 0) return { label: 'Paid', cls: '' };
+    const anyAdvance = custBills.some(b => b.advance > 0 && b.balance > 0);
+    return anyAdvance ? { label: 'Partial', cls: 'partial' } : { label: 'Not paid', cls: 'unpaid' };
+  }
+
+  function renderCustomers(){
+    document.getElementById('customerRows').innerHTML = customers.map(c => {
+      const billCount = bills.filter(b => b.customerId === c.id).length;
+      const balance = customerBalance(c.id);
+      const status = customerStatus(c.id);
+      return `
+        <tr>
+          <td>${c.name}</td>
+          <td class="mono">${c.phone || '—'}</td>
+          <td>${c.address || '—'}</td>
+          <td>${billCount}</td>
+          <td class="mono">${balance > 0 ? '₹' + balance.toFixed(2) : '—'}</td>
+          <td><span class="status-pill ${status.cls}">${status.label}</span></td>
+          <td style="display:flex;gap:6px;">
+            <button class="btn btn-ghost" onclick="editCustomer(${c.id})">Edit</button>
+            <button class="btn btn-danger" onclick="removeCustomer(${c.id})">Remove</button>
+          </td>
+        </tr>`;
+    }).join('') || '<tr><td colspan="7" style="opacity:0.5;">No customers yet.</td></tr>';
+
+    const nameList = document.getElementById('customerNameList');
+    if (nameList){
+      nameList.innerHTML = customers.map(c => `<option value="${c.name}">`).join('');
+    }
+  }
+
+  function populateCustomerSelect(){
+    const list = document.getElementById('customerList');
+    const input = document.getElementById('billCustomer');
+    if (!list || !input) return;
+    list.innerHTML = '';
+    customers.forEach(c => {
+      const opt = document.createElement('option');
+      opt.value = c.name;
+      list.appendChild(opt);
+    });
+  }
+
+  // ---------------------------------------------------------------
+  // Settings
+  // ---------------------------------------------------------------
+  function loadSettingsForm(){
+    document.getElementById('setBizName').value = businessSettings.name;
+    document.getElementById('setBizPhone').value = businessSettings.phone;
+    document.getElementById('setBizAddress').value = businessSettings.address;
+    document.getElementById('setBizGst').value = businessSettings.gst;
+    document.getElementById('setBizUpi').value = businessSettings.upi;
+    document.getElementById('setDefaultTax').value = document.getElementById('taxRate') ? document.getElementById('taxRate').value : 1;
+    const wrap = document.getElementById('logoPreviewWrap');
+    if (businessSettings.logo){
+      document.getElementById('logoPreview').src = businessSettings.logo;
+      wrap.style.display = 'flex';
+    } else {
+      wrap.style.display = 'none';
+    }
+  }
+
+  function handleLogoUpload(evt){
+    const file = evt.target.files[0];
+    if (!file) return;
+    const reader = new FileReader();
+    reader.onload = () => {
+      businessSettings.logo = reader.result;
+      document.getElementById('logoPreview').src = reader.result;
+      document.getElementById('logoPreviewWrap').style.display = 'flex';
+      saveAppState();
+    };
+    reader.readAsDataURL(file);
+  }
+
+  function removeLogo(){
+    businessSettings.logo = null;
+    document.getElementById('setLogoFile').value = '';
+    document.getElementById('logoPreviewWrap').style.display = 'none';
+    saveAppState();
+  }
+
+  function saveSettings(){
+    businessSettings.name = document.getElementById('setBizName').value.trim();
+    businessSettings.phone = document.getElementById('setBizPhone').value.trim();
+    businessSettings.address = document.getElementById('setBizAddress').value.trim();
+    businessSettings.gst = document.getElementById('setBizGst').value.trim();
+    businessSettings.upi = document.getElementById('setBizUpi').value.trim();
+    const defTax = Number(document.getElementById('setDefaultTax').value) || 0;
+    const taxInput = document.getElementById('taxRate');
+    if (taxInput) taxInput.value = defTax;
+
+    // Reflect the new business name in the header brand mark.
+    const brandSpan = document.querySelector('.brand span');
+    if (brandSpan) brandSpan.textContent = businessSettings.name || 'Billwise';
+
+    const msg = document.getElementById('settingsSavedMsg');
+    msg.style.display = 'inline';
+    setTimeout(() => { msg.style.display = 'none'; }, 2000);
+    saveAppState();
+  }
+
+  // ---------------------------------------------------------------
+  // New Bill
+  // ---------------------------------------------------------------
+  function populateProductList(){
+    const list = document.getElementById('productList');
+    if (!list) return;
+    list.innerHTML = productCatalog.map(p => `<option value="${p.name}">`).join('');
+  }
+
+  // When an item name matches something recommended from past bills,
+  // auto-fill the last price used for it.
+  function recommendPrice(name){
+    const match = productCatalog.find(p => p.name.toLowerCase() === name.trim().toLowerCase());
+    return match ? match.price : null;
+  }
+
+  function showEmptyItemsMessage(){
+    const box = document.getElementById('itemRows');
+    box.innerHTML = '<div class="empty-items-msg" style="opacity:0.5;font-size:0.85rem;padding:8px 0;">No items yet — add one below.</div>';
+  }
+
+  // Builds one item row as real DOM nodes (not an HTML string) and wires
+  // each input directly to its own listener, so typing updates state
+  // immediately and nothing about the row ever gets rebuilt while editing.
+  function addItemRow(){
+    const item = { rowId: nextItemRowId++, name: '', qty: 1, price: 0 };
+    currentItems.push(item);
+
+    const box = document.getElementById('itemRows');
+    const emptyMsg = box.querySelector('.empty-items-msg');
+    if (emptyMsg) emptyMsg.remove();
+
+    const row = document.createElement('div');
+    row.className = 'item-row';
+    row.dataset.rowId = String(item.rowId);
+
+    const nameInput = document.createElement('input');
+    nameInput.placeholder = 'Item name';
+    nameInput.setAttribute('list', 'productList');
+    nameInput.value = item.name;
+
+    const qtyInput = document.createElement('input');
+    qtyInput.type = 'number';
+    qtyInput.min = '1';
+    qtyInput.placeholder = 'Qty';
+    qtyInput.value = String(item.qty);
+
+    const priceInput = document.createElement('input');
+    priceInput.className = 'priceInput';
+    priceInput.type = 'number';
+    priceInput.min = '0';
+    priceInput.placeholder = 'Price';
+    priceInput.value = String(item.price);
+
+    const lineTotal = document.createElement('span');
+    lineTotal.className = 'lineTotal';
+    lineTotal.textContent = '₹0.00';
+
+    const removeBtn = document.createElement('button');
+    removeBtn.type = 'button';
+    removeBtn.className = 'btn btn-danger';
+    removeBtn.textContent = '✕';
+
+    nameInput.addEventListener('input', () => {
+      item.name = nameInput.value;
+      // Recommend a price from past bills once, only while the price
+      // field is still at its untouched default.
+      if (item.price === 0){
+        const suggested = recommendPrice(nameInput.value);
+        if (suggested !== null){
+          item.price = suggested;
+          priceInput.value = String(suggested);
+        }
+      }
+      renderSummary();
+    });
+    qtyInput.addEventListener('input', () => {
+      item.qty = Number(qtyInput.value) || 0;
+      renderSummary();
+    });
+    priceInput.addEventListener('input', () => {
+      item.price = Number(priceInput.value) || 0;
+      renderSummary();
+    });
+    removeBtn.addEventListener('click', () => removeItemRow(item.rowId, row));
+
+    row.append(nameInput, qtyInput, priceInput, lineTotal, removeBtn);
+    box.appendChild(row);
+    renderSummary();
+  }
+
+  function removeItemRow(rowId, rowEl){
+    currentItems = currentItems.filter(i => i.rowId !== rowId);
+    if (rowEl && rowEl.parentNode) rowEl.remove();
+    if (currentItems.length === 0) showEmptyItemsMessage();
+    renderSummary();
+  }
+
+  // Clears every item row and starts a fresh single empty row — used
+  // after a bill is saved, or on first load.
+  function resetItemRows(){
+    currentItems = [];
+    document.getElementById('itemRows').innerHTML = '';
+    addItemRow();
+  }
+
+  function computeTotals(){
+    const subtotal = currentItems.reduce((sum, i) => sum + (i.qty * i.price), 0);
+    const taxRate = Number(document.getElementById('taxRate').value) || 0;
+    const tax = subtotal * (taxRate / 100);
+    const total = subtotal + tax;
+    const advance = Number(document.getElementById('advanceInput').value) || 0;
+    const balance = Math.max(0, total - advance);
+    return { subtotal, tax, total, advance, balance, taxRate };
+  }
+
+  function renderSummary(){
+    // Refresh line totals without re-rendering whole row list (avoids losing focus)
+    document.querySelectorAll('.item-row').forEach((row, idx) => {
+      const item = currentItems[idx];
+      if (item) row.querySelector('.lineTotal').textContent = '₹' + (item.qty * item.price).toFixed(2);
+    });
+    const t = computeTotals();
+    document.getElementById('billSubtotal').textContent = '₹' + t.subtotal.toFixed(2);
+    document.getElementById('billTax').textContent = '₹' + t.tax.toFixed(2);
+    document.getElementById('billTotal').textContent = '₹' + t.total.toFixed(2);
+    document.getElementById('billBalance').textContent = '₹' + t.balance.toFixed(2);
+  }
+
+  function saveBill(){
+    const custInput = (document.getElementById('billCustomer').value || '').trim();
+    if (!custInput){ alert('Add and select a customer first.'); return; }
+    let customer = customers.find(c => c.name.toLowerCase() === custInput.toLowerCase());
+    if (!customer){
+      customer = { id: nextCustomerId++, name: custInput, phone: '', address: '' };
+      customers.push(customer);
+      renderCustomers();
+      populateCustomerSelect();
+    }
+    if (currentItems.length === 0 || currentItems.every(i => !i.name.trim())){
+      alert('Add at least one item.'); return;
+    }
+    const t = computeTotals();
+    const bill = {
+      billNo: nextBillNo++,
+      date: new Date().toISOString().slice(0,10),
+      customerId: customer.id,
+      customerName: customer.name,
+      customerAddress: customer.address,
+      items: JSON.parse(JSON.stringify(currentItems)),
+      taxRate: t.taxRate,
+      subtotal: t.subtotal,
+      tax: t.tax,
+      total: t.total,
+      advance: t.advance,
+      balance: t.balance,
+    };
+    bills.push(bill);
+
+    // Remember item names/prices so they can be recommended on future bills.
+    bill.items.forEach(i => {
+      if (!i.name.trim()) return;
+      const existing = productCatalog.find(p => p.name.toLowerCase() === i.name.trim().toLowerCase());
+      if (existing) existing.price = i.price;
+      else productCatalog.push({ name: i.name.trim(), price: i.price });
+    });
+    populateProductList();
+    saveAppState();
+
+    // reset form
+    document.getElementById('advanceInput').value = 0;
+    resetItemRows();
+    renderCustomers();
+
+    openInvoice(bill);
+  }
+
+  // ---------------------------------------------------------------
+  // History
+  // ---------------------------------------------------------------
+  function statusLabel(b){
+    if (b.balance <= 0) return 'Paid';
+    if (b.advance > 0) return 'Partial';
+    return 'Not paid';
+  }
+  function statusClass(b){
+    if (b.balance <= 0) return '';
+    if (b.advance > 0) return 'partial';
+    return 'unpaid';
+  }
+
+  // Marks a bill fully paid (advance = total) or reopens it as not paid.
+  function togglePaid(billNo){
+    const b = bills.find(x => x.billNo === billNo);
+    if (!b) return;
+    if (b.balance > 0){
+      b.advance = b.total;
+      b.balance = 0;
+    } else {
+      b.advance = 0;
+      b.balance = b.total;
+    }
+    renderHistory();
+    renderCustomers();
+    saveAppState();
+  }
+
+  function setHistoryFilter(filter){
+    historyFilter = filter;
+    document.querySelectorAll('.filter-btn').forEach(b => b.classList.toggle('active', b.dataset.filter === filter));
+    renderHistory();
+  }
+
+  function renderHistory(){
+    const q = (document.getElementById('historySearch').value || '').toLowerCase();
+    const rows = bills
+      .filter(b => b.customerName.toLowerCase().includes(q))
+      .filter(b => {
+        if (historyFilter === 'paid') return b.balance <= 0;
+        if (historyFilter === 'unpaid') return b.balance > 0;
+        return true;
+      })
+      .slice().reverse();
+    document.getElementById('historyRows').innerHTML = rows.map(b => `
+      <tr>
+        <td class="mono">#${b.billNo}</td>
+        <td class="mono">${b.date}</td>
+        <td>${b.customerName}</td>
+        <td class="mono">₹${b.total.toFixed(2)}</td>
+        <td class="mono">${b.balance > 0 ? '₹' + b.balance.toFixed(2) : '—'}</td>
+        <td>
+          <span class="status-pill ${statusClass(b)}" style="cursor:pointer;" title="Click to toggle" onclick="togglePaid(${b.billNo})">${statusLabel(b)}</span>
+        </td>
+        <td><button class="btn btn-ghost" onclick="openInvoice(bills.find(x=>x.billNo===${b.billNo}))">View / Print</button></td>
+      </tr>
+    `).join('') || '<tr><td colspan="7" style="opacity:0.5;">No bills match.</td></tr>';
+  }
+
+  // ---------------------------------------------------------------
+  // Invoice preview + print
+  // ---------------------------------------------------------------
+  function openInvoice(bill){
+    if (!bill) return;
+    const itemRowsHtml = bill.items.map(i => `
+      <tr>
+        <td>${i.name}</td>
+        <td class="mono">${i.qty}</td>
+        <td class="mono">₹${i.price.toFixed(2)}</td>
+        <td class="mono">₹${(i.qty * i.price).toFixed(2)}</td>
+      </tr>`).join('');
+
+    const bizName = businessSettings.name || 'Billwise';
+    const customer = customers.find(c => c.id === bill.customerId);
+    const defaultSharePhone = customer && customer.phone ? customer.phone : '';
+    const logoHtml = businessSettings.logo
+      ? `<img src="${businessSettings.logo}" style="height:44px;width:44px;object-fit:cover;border-radius:8px;">`
+      : '';
+
+    const showQr = bill.balance > 0 && businessSettings.upi;
+    const payHtml = showQr ? `
+      <div class="inv-pay">
+        <div id="qrHolder"></div>
+        <div>
+          <div class="label">Scan to pay</div>
+          <div style="font-weight:600;">₹${bill.balance.toFixed(2)} to ${businessSettings.upi}</div>
+          <div style="opacity:0.6;font-size:0.78rem;margin-top:4px;">Any UPI app — GPay, PhonePe, Paytm — can scan this.</div>
+        </div>
+      </div>` : '';
+
+    document.getElementById('invoiceContent').innerHTML = `
+      <div class="inv-head">
+        <div style="display:flex;align-items:center;gap:12px;">
+          ${logoHtml}
+          <div>
+            <h1>${bizName}</h1>
+            <div style="opacity:0.6;font-size:0.85rem;">${businessSettings.address || 'Invoice'}${businessSettings.phone ? ' · ' + businessSettings.phone : ''}</div>
+            ${businessSettings.gst ? `<div style="opacity:0.5;font-size:0.75rem;">GSTIN: ${businessSettings.gst}</div>` : ''}
+          </div>
+        </div>
+        <div class="inv-meta">
+          Bill #${bill.billNo}<br>
+          ${bill.date}
+        </div>
+      </div>
+      <div class="inv-parties">
+        <div>
+          <div class="label">Billed to</div>
+          <div>${bill.customerName}</div>
+          <div style="opacity:0.7;">${bill.customerAddress || ''}</div>
+        </div>
+        <div style="text-align:right;">
+          <div class="label">Payment status</div>
+          <span class="status-pill ${statusClass(bill)}">${statusLabel(bill)}</span>
+        </div>
+      </div>
+      <table class="inv-table">
+        <thead><tr><th>Item</th><th>Qty</th><th>Price</th><th>Amount</th></tr></thead>
+        <tbody>${itemRowsHtml}</tbody>
+      </table>
+      <div class="inv-totals">
+        <div class="sum-row"><span>Subtotal</span><span class="mono">₹${bill.subtotal.toFixed(2)}</span></div>
+        <div class="sum-row"><span>Tax (${bill.taxRate}%)</span><span class="mono">₹${bill.tax.toFixed(2)}</span></div>
+        <div class="sum-row total"><span>Total</span><span class="mono">₹${bill.total.toFixed(2)}</span></div>
+        <div class="sum-row"><span>Advance received</span><span class="mono">₹${bill.advance.toFixed(2)}</span></div>
+        <div class="sum-row total" style="color:var(--red);"><span>Balance due</span><span class="mono">₹${bill.balance.toFixed(2)}</span></div>
+      </div>
+      ${payHtml}
+      <div style="margin-top:14px;display:flex;gap:8px;flex-wrap:wrap;align-items:center;">
+        <input id="sharePhone" type="tel" placeholder="Mobile number (WhatsApp)" value="${defaultSharePhone}" style="max-width:260px;">
+        <button class="btn btn-ghost" onclick="shareBillToPhone(${bill.billNo})">Share to WhatsApp</button>
+      </div>
+      <div class="inv-actions">
+        <button class="btn btn-ghost" onclick="closeInvoice()">Close</button>
+        <button class="btn btn-ghost" onclick="togglePaid(${bill.billNo}); openInvoice(bills.find(x=>x.billNo===${bill.billNo}))">${bill.balance > 0 ? 'Mark as paid' : 'Mark as not paid'}</button>
+        <button class="btn btn-ghost" onclick="shareBill(${bill.billNo})">Share</button>
+        <button class="btn btn-primary" onclick="window.print()">Print / Save as PDF</button>
+      </div>
+    `;
+    document.getElementById('invoiceModal').classList.add('open');
+    document.getElementById('invoiceModal').scrollTop = 0;
+
+    // Draw the UPI "scan to pay" QR after the holder element is in the DOM.
+    if (showQr){
+      const holder = document.getElementById('qrHolder');
+      if (holder && window.QRCode){
+        const upiUrl = 'upi://pay?pa=' + encodeURIComponent(businessSettings.upi)
+          + '&pn=' + encodeURIComponent(bizName)
+          + '&am=' + encodeURIComponent(bill.balance.toFixed(2))
+          + '&cu=INR&tn=' + encodeURIComponent('Bill #' + bill.billNo);
+        new QRCode(holder, { text: upiUrl, width: 104, height: 104, correctLevel: QRCode.CorrectLevel.M });
+      }
+    }
+  }
+
+  function closeInvoice(){
+    document.getElementById('invoiceModal').classList.remove('open');
+  }
+
+  function getBillShareText(b){
+    const bizName = businessSettings.name || 'Billwise';
+    const lines = [
+      `${bizName} — Invoice #${b.billNo} (${b.date})`,
+      `Billed to: ${b.customerName}`,
+      '',
+      ...b.items.map(i => `${i.name}  x${i.qty}  ₹${(i.qty * i.price).toFixed(2)}`),
+      '',
+      `Subtotal: ₹${b.subtotal.toFixed(2)}`,
+      `Tax (${b.taxRate}%): ₹${b.tax.toFixed(2)}`,
+      `Total: ₹${b.total.toFixed(2)}`,
+      `Advance received: ₹${b.advance.toFixed(2)}`,
+      `Balance due: ₹${b.balance.toFixed(2)}`,
+      `Status: ${statusLabel(b)}`,
+    ];
+    if (b.balance > 0 && businessSettings.upi){
+      lines.push('', `Pay via UPI: ${businessSettings.upi} (amount ₹${b.balance.toFixed(2)})`);
+    }
+    return lines.join('\n');
+  }
+
+  // Shares a plain-text summary of the bill via the device's native share
+  // sheet (WhatsApp, email, SMS, etc). Falls back to copying the text.
+  function shareBill(billNo){
+    const b = bills.find(x => x.billNo === billNo);
+    if (!b) return;
+    const text = getBillShareText(b);
+
+    if (navigator.share){
+      navigator.share({ title: `Invoice #${b.billNo}`, text }).catch(() => {});
+    } else if (navigator.clipboard){
+      navigator.clipboard.writeText(text).then(
+        () => alert('Sharing isn\'t available on this device — the bill summary was copied instead, so you can paste it into WhatsApp, email, etc.'),
+        () => alert('Could not share or copy automatically. Please use Print / Save as PDF instead.')
+      );
+    } else {
+      alert('Sharing isn\'t supported on this device. Please use Print / Save as PDF instead.');
+    }
+  }
+
+  function shareBillToPhone(billNo){
+    const b = bills.find(x => x.billNo === billNo);
+    if (!b) return;
+
+    const input = document.getElementById('sharePhone');
+    const rawPhone = input ? input.value.trim() : '';
+    if (!rawPhone){
+      alert('Enter a mobile number to share.');
+      return;
+    }
+
+    let phone = rawPhone.replace(/\D/g, '');
+    if (phone.length === 10) phone = '91' + phone;
+    if (phone.length < 11){
+      alert('Please enter a valid mobile number.');
+      return;
+    }
+
+    const text = encodeURIComponent(getBillShareText(b));
+    const url = `https://wa.me/${phone}?text=${text}`;
+    window.open(url, '_blank');
+  }
+
+  // ---------------------------------------------------------------
+  // Init
+  // ---------------------------------------------------------------
+  loadAppState();
+  renderCustomers();
+  populateCustomerSelect();
+  populateProductList();
+  addItemRow();
+</script>
+</body>
+</html>
